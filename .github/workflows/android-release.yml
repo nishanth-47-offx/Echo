@@ -1,0 +1,136 @@
+name: Build & Release Echo Android APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'android-echo/**'
+      - '.github/workflows/android-release.yml'
+  pull_request:
+    paths:
+      - 'android-echo/**'
+      - '.github/workflows/android-release.yml'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional release tag (e.g. v1.0.0) to publish a GitHub Release'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-echo
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Decode release keystore (if configured in GitHub Secrets)
+        id: signing
+        env:
+          ECHO_KEYSTORE_BASE64: ${{ secrets.ECHO_KEYSTORE_BASE64 }}
+          ECHO_STORE_PASSWORD: ${{ secrets.ECHO_STORE_PASSWORD }}
+          ECHO_KEY_ALIAS: ${{ secrets.ECHO_KEY_ALIAS }}
+          ECHO_KEY_PASSWORD: ${{ secrets.ECHO_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ECHO_KEYSTORE_BASE64" ] && [ -n "$ECHO_STORE_PASSWORD" ] && [ -n "$ECHO_KEY_ALIAS" ] && [ -n "$ECHO_KEY_PASSWORD" ]; then
+            KEYSTORE_PATH="$RUNNER_TEMP/echo-release.jks"
+            printf '%s' "$ECHO_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "ECHO_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No release keystore secrets configured; building installable preview APK (debug-signed)."
+          fi
+
+      - name: Resolve version name & code
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          RAW_TAG="${INPUT_TAG:-$GITHUB_REF_NAME}"
+          if [[ "$RAW_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+            VER_NAME="${RAW_TAG#v}"
+          else
+            VER_NAME="1.0.${RUN_NUMBER}"
+          fi
+          echo "ECHO_VERSION_NAME=$VER_NAME" >> "$GITHUB_ENV"
+          echo "ECHO_VERSION_CODE=$RUN_NUMBER" >> "$GITHUB_ENV"
+
+      - name: Run Android unit tests
+        env:
+          YOUTUBE_OAUTH_CLIENT_ID: ${{ secrets.YOUTUBE_OAUTH_CLIENT_ID }}
+        run: gradle :app:testDebugUnitTest --no-daemon
+
+      - name: Build installable Echo APK
+        id: apk
+        env:
+          YOUTUBE_OAUTH_CLIENT_ID: ${{ secrets.YOUTUBE_OAUTH_CLIENT_ID }}
+          ECHO_STORE_PASSWORD: ${{ secrets.ECHO_STORE_PASSWORD }}
+          ECHO_KEY_ALIAS: ${{ secrets.ECHO_KEY_ALIAS }}
+          ECHO_KEY_PASSWORD: ${{ secrets.ECHO_KEY_PASSWORD }}
+          SIGNED: ${{ steps.signing.outputs.signed }}
+        run: |
+          mkdir -p dist-apk
+          if [ "$SIGNED" = "true" ]; then
+            gradle :app:assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk "dist-apk/Echo-v${ECHO_VERSION_NAME}.apk"
+          else
+            gradle :app:assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk "dist-apk/Echo-v${ECHO_VERSION_NAME}-preview.apk"
+          fi
+          APK_FILE=$(ls dist-apk/*.apk | head -n 1)
+          echo "apk_path=android-echo/$APK_FILE" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$(basename "$APK_FILE")" >> "$GITHUB_OUTPUT"
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/echo-release.jks"
+
+      - name: Upload Echo APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Echo-Android-APK
+          path: ${{ steps.apk.outputs.apk_path }}
+          if-no-files-found: error
+
+      - name: Publish official GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_TAG: ${{ inputs.release_tag || github.ref_name }}
+        with:
+          tag_name: ${{ env.TARGET_TAG }}
+          name: Echo ${{ env.TARGET_TAG }}
+          generate_release_notes: true
+          body: |
+            ### Install Echo on Android
+            1. Download the `.apk` asset below directly on your Android phone.
+            2. Open the downloaded file and allow **Install unknown apps** if prompted.
+            3. Launch **Echo**, tap your profile icon to sign in with Google for YouTube Music playlist sync, and start listening!
+
+            > iPhone / Desktop users: open the hosted Echo PWA link and select **Add to Home Screen** or **Install**.
+          files: ${{ steps.apk.outputs.apk_path }}

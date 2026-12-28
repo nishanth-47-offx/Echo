@@ -13,6 +13,13 @@ val keystoreProps = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 
+fun secretProp(key: String, envKey: String = key): String =
+    System.getenv(envKey)?.takeIf { it.isNotBlank() }
+        ?: keystoreProps.getProperty(key, "")
+
+val resolvedVersionCode = System.getenv("ECHO_VERSION_CODE")?.toIntOrNull() ?: 1
+val resolvedVersionName = System.getenv("ECHO_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.0.0"
+
 android {
     namespace = "com.echo.music"
     compileSdk = 35
@@ -21,21 +28,24 @@ android {
         applicationId = "com.echo.music"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = resolvedVersionCode
+        versionName = resolvedVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "YOUTUBE_OAUTH_CLIENT_ID", "\"${keystoreProps.getProperty("YOUTUBE_OAUTH_CLIENT_ID", "")}\"")
+        val clientId = secretProp("YOUTUBE_OAUTH_CLIENT_ID")
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+        buildConfigField("String", "YOUTUBE_OAUTH_CLIENT_ID", "\"$clientId\"")
     }
 
     signingConfigs {
         create("release") {
-            val storePath = keystoreProps.getProperty("storeFile", "")
+            val storePath = secretProp("storeFile", "ECHO_STORE_FILE")
             if (storePath.isNotBlank()) {
                 storeFile = file(storePath)
-                storePassword = keystoreProps.getProperty("storePassword", "")
-                keyAlias = keystoreProps.getProperty("keyAlias", "")
-                keyPassword = keystoreProps.getProperty("keyPassword", "")
+                storePassword = secretProp("storePassword", "ECHO_STORE_PASSWORD")
+                keyAlias = secretProp("keyAlias", "ECHO_KEY_ALIAS")
+                keyPassword = secretProp("keyPassword", "ECHO_KEY_PASSWORD")
             }
         }
     }
@@ -90,6 +100,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.google.play.services.auth)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 

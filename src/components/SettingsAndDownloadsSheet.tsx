@@ -143,6 +143,14 @@ export function SettingsAndIntegrationsSheet({
             </div>
           )}
 
+          {/* Official Android APK from GitHub Releases */}
+          <div className="rounded-2xl bg-black/30 border border-white/10 p-3.5 space-y-1">
+            <p className="text-xs font-semibold text-white">Android APK on GitHub</p>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              Push a <code className="text-slate-200">v*</code> tag on GitHub to publish a downloadable <code className="text-slate-200">Echo.apk</code> in your repository&apos;s <strong>Releases</strong> tab.
+            </p>
+          </div>
+
           {/* Theme */}
           <div className="rounded-2xl bg-black/30 border border-white/10 p-3.5 space-y-2.5">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Theme</p>
