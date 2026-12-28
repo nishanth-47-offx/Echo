@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 4 original white Echo waveform bars inside adaptive icon safe zone -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,47c2.2,0 4,1.8 4,4v6c0,2.2 -1.8,4 -4,4s-4,-1.8 -4,-4v-6c0,-2.2 1.8,-4 4,-4z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M47,33c2.2,0 4,1.8 4,4v34c0,2.2 -1.8,4 -4,4s-4,-1.8 -4,-4V37c0,-2.2 1.8,-4 4,-4z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M60,40c2.2,0 4,1.8 4,4v20c0,2.2 -1.8,4 -4,4s-4,-1.8 -4,-4V44c0,-2.2 1.8,-4 4,-4z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M73,49c2.2,0 4,1.8 4,4v2c0,2.2 -1.8,4 -4,4s-4,-1.8 -4,-4v-2c0,-2.2 1.8,-4 4,-4z" />
+</vector>

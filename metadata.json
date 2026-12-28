@@ -1,0 +1,6 @@
+{
+  "name": "Veloa Music",
+  "description": "A glossy, curved glassmorphism mobile music player with bespoke 3D icons, real-time synthesized audio playback, and track-reactive neon accents.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
